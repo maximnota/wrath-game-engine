@@ -7,13 +7,13 @@
 use beryllium::*;
 //ogl33 gives us the raw OpenGL 3.3 functions and constants, which are how we talk to the graphics card.
 use ogl33::{
-    GL_ARRAY_BUFFER, GL_COLOR_BUFFER_BIT, GL_COMPILE_STATUS, GL_FALSE, GL_FLOAT, GL_FRAGMENT_SHADER,
-    GL_LINK_STATUS, GL_STATIC_DRAW, GL_TRIANGLES, GL_VERTEX_SHADER, glAttachShader, glBindBuffer,
-    glBindVertexArray, glBufferData, glClear, glClearColor, glCompileShader, glCreateProgram,
-    glCreateShader, glDeleteShader, glDrawArrays, glEnableVertexAttribArray, glGenBuffers,
-    glGenVertexArrays, glGetProgramInfoLog, glGetProgramiv, glGetShaderInfoLog, glGetShaderiv,
-    glLinkProgram, glShaderSource, glUseProgram, glVertexAttribPointer, load_gl_with,
+    GL_ARRAY_BUFFER, GL_COLOR_BUFFER_BIT, GL_COMPILE_STATUS, GL_ELEMENT_ARRAY_BUFFER, GL_FALSE, GL_FLOAT, GL_FRAGMENT_SHADER, GL_LINK_STATUS, GL_STATIC_DRAW, GL_TRIANGLES, GL_VERTEX_SHADER, GLuint, glAttachShader, glBindBuffer, glBindVertexArray, glBufferData, glClear, glClearColor, glCompileShader, glCreateProgram, glCreateShader, glDeleteShader, glDrawArrays, glEnableVertexAttribArray, glGenBuffers, glGenVertexArrays, glGetProgramInfoLog, glGetProgramiv, glGetShaderInfoLog, glGetShaderiv, glLinkProgram, glShaderSource, glUseProgram, glVertexAttribPointer, load_gl_with,
 };
+
+//import for helper functions
+mod helper_funcs;
+use helper_funcs::*;
+
 
 //Window specifications
 //The title is a &str rather than a String because a const must be known at compile time, and a String
@@ -32,7 +32,6 @@ const VERTICES: [Vertex; 3] = [
     [0.5, -0.5, 0.0],  //bottom right
     [0.0, 0.5, 0.0],   //top middle
 ];
-
 //Shaders are small programs that run on the graphics card. They are written in GLSL and compiled by the
 //graphics driver while our program is running, which is why they are stored here as plain text.
 //The "#version" line must come first in the source. "330 core" means the GLSL that goes with OpenGL 3.3.
@@ -83,11 +82,9 @@ fn main() {
         title: WINDOW_TITLE,
         width: WINDOW_WIDTH,
         height: WINDOW_HEIGHT,
-        //Use the full resolution of high-DPI screens (such as Retina). The area we draw to can then have more
-        //pixels than the window size above, for example 1600x1200.
         allow_high_dpi: true,
         borderless: false,
-        resizable: true,
+        resizable: false,
     };
 
     //Create the window and its OpenGL context. Both are destroyed when win is dropped at the end of main, so
@@ -114,7 +111,7 @@ fn main() {
         load_gl_with(|f_name| win.get_proc_address(f_name.cast()));
 
         //The color that glClear fills the window with. This only stores it, so nothing is drawn yet.
-        glClearColor(0.2, 0.3, 0.3, 1.0);
+        clear_color(0.2, 0.3, 0.3, 1.0);
 
         //---------- Send the triangle to the graphics card ----------
         //OpenGL works as a state machine: you "bind" an object to make it the current one, and the functions
@@ -122,29 +119,20 @@ fn main() {
 
         //A Vertex Array Object (VAO) remembers how vertex data is laid out and which buffers it comes from.
         //glGenVertexArrays writes the new object's id into vao. Ids are never 0, so 0 means it failed.
-        let mut vao = 0;
-        glGenVertexArrays(1, &mut vao);
-        assert_ne!(vao, 0);
-
-        //Bind the VAO first, so that it records the attribute setup below. The Core profile requires a VAO to
-        //be bound. VAOs aren't buffers, so they have their own bind function instead of glBindBuffer.
-        glBindVertexArray(vao);
+        let mut vao = VertexArray::new().expect("Couldn't make a VAO");
+        vao.bind();
 
         //A Vertex Buffer Object (VBO) is a block of memory managed by the graphics driver, and it holds the
         //vertex data itself.
-        let mut vbo = 0;
-        glGenBuffers(1, &mut vbo);
-        assert_ne!(vbo, 0);
+        let vbo = Buffer::new().expect("Couldn't make a VBO");
+        vbo.bind(BufferType::Array);
+        
 
-        //GL_ARRAY_BUFFER is the binding point used for vertex data.
-        glBindBuffer(GL_ARRAY_BUFFER, vbo);
-
-        //Copy the vertices into the bound VBO.
-        glBufferData(
-            GL_ARRAY_BUFFER,
-            size_of_val(&VERTICES) as isize, //size in BYTES, not the number of vertices
-            VERTICES.as_ptr().cast(),        //where to copy from
-            GL_STATIC_DRAW,                  //a hint that the data is set once and drawn many times
+        //buffer the data
+        buffer_data(
+            BufferType::Array,
+            bytemuck::cast_slice(&VERTICES),
+            GL_STATIC_DRAW,
         );
 
         //To the graphics card the buffer is only bytes, so explain how to read attribute 0 (pos) from it.
@@ -161,104 +149,13 @@ fn main() {
         //Attributes are off by default, so without this the shader wouldn't read from the buffer.
         glEnableVertexAttribArray(0);
 
-        //---------- Vertex shader ----------
-
-        //Create an empty shader object. Like before, 0 means it failed.
-        let vertex_shader = glCreateShader(GL_VERTEX_SHADER);
-        assert_ne!(vertex_shader, 0);
-
-        //Give the shader its source code. OpenGL expects an array of strings and an array of their lengths, so
-        //we pass pointers to one of each. Rust strings don't end with a zero byte like C strings do, which is
-        //why the length is needed.
-        glShaderSource(
-            vertex_shader,
-            1, //number of strings
-            &(VERT_SHADER.as_bytes().as_ptr().cast()),
-            &(VERT_SHADER.len().try_into().unwrap()),
-        );
-
-        glCompileShader(vertex_shader);
-
-        //Compiling doesn't return an error, so we have to ask whether it worked. The answer is written into
-        //success, and 0 means it failed.
-        let mut success: i32 = 0;
-        glGetShaderiv(vertex_shader, GL_COMPILE_STATUS, &mut success);
-
-        if success == 0 {
-            //Get the error message. OpenGL writes up to 1024 bytes into the Vec's reserved memory, and writes
-            //how many it used into log_len.
-            let mut v: Vec<u8> = Vec::with_capacity(1024);
-            let mut log_len = 0_i32;
-
-            glGetShaderInfoLog(vertex_shader, 1024, &mut log_len, v.as_mut_ptr().cast());
-
-            //The Vec doesn't know that OpenGL wrote into it, so tell it how many bytes are now valid.
-            v.set_len(log_len.try_into().unwrap());
-            panic!("Vertex Compile Error: {}", String::from_utf8_lossy(&v));
-        }
-
-        //---------- Fragment shader ----------
-        //Same steps as the vertex shader: create, give it source, compile, check.
-
-        let fragment_shader = glCreateShader(GL_FRAGMENT_SHADER);
-        assert_ne!(fragment_shader, 0);
-
-        glShaderSource(
-            fragment_shader,
-            1,
-            &(FRAG_SHADER.as_bytes().as_ptr().cast()),
-            &(FRAG_SHADER.len().try_into().unwrap()),
-        );
-
-        glCompileShader(fragment_shader);
-
-        let mut success = 0;
-        glGetShaderiv(fragment_shader, GL_COMPILE_STATUS, &mut success);
-
-        if success == 0 {
-            let mut v: Vec<u8> = Vec::with_capacity(1024);
-            let mut log_len = 0_i32;
-
-            glGetShaderInfoLog(fragment_shader, 1024, &mut log_len, v.as_mut_ptr().cast());
-
-            v.set_len(log_len.try_into().unwrap());
-            panic!("Fragment Compile Error: {}", String::from_utf8_lossy(&v));
-        }
 
         //---------- Shader program ----------
 
         //A program joins the shaders together into one complete pipeline. Linking also checks that they fit
         //together, such as the outputs of one matching the inputs of the next.
-        let shader_program = glCreateProgram();
-        assert_ne!(shader_program, 0);
-
-        glAttachShader(shader_program, vertex_shader);
-        glAttachShader(shader_program, fragment_shader);
-        glLinkProgram(shader_program);
-
-        //Check for link errors. Programs have their own versions of these functions.
-        let mut success = 0;
-        glGetProgramiv(shader_program, GL_LINK_STATUS, &mut success);
-
-        if success == 0 {
-            let mut v: Vec<u8> = Vec::with_capacity(1024);
-            let mut log_len = 0_i32;
-
-            glGetProgramInfoLog(shader_program, 1024, &mut log_len, v.as_mut_ptr().cast());
-
-            v.set_len(log_len.try_into().unwrap());
-            panic!("Program Link Error: {}", String::from_utf8_lossy(&v));
-        }
-
-        //The linked program has its own compiled code, so we are done with the separate shaders.
-        //This only marks them for deletion: they are freed once they aren't attached to any program, so when
-        //they are detached or the program is deleted.
-        glDeleteShader(vertex_shader);
-        glDeleteShader(fragment_shader);
-
-        //Make this the program used for drawing. Linking it isn't enough. Like a bound object, it stays active
-        //until it is changed, so with only one program we don't have to set it again every frame.
-        glUseProgram(shader_program);
+        let shader_program = ShaderProgram::from_vert_Frag(VERT_SHADER, FRAG_SHADER).unwrap();
+        shader_program.use_program();
     }
 
     //---------- Main loop ----------
@@ -283,12 +180,6 @@ fn main() {
             //GL_TRIANGLES means every 3 vertices make one triangle.
             glDrawArrays(GL_TRIANGLES, 0, 3);
         }
-
-        //There are two buffers: we draw to the hidden back buffer while the front buffer is on screen. Swapping
-        //them shows the finished frame, so a half-drawn one is never visible.
         win.swap_window();
     }
-
-    //Leaving the loop ends main. Rust drops variables in reverse order, so win is destroyed first (closing the
-    //window and deleting the OpenGL context), and then sdl shuts SDL down.
 }
