@@ -1,0 +1,20 @@
+[package]
+name = "wrath-game-engine"
+version = "0.1.0"
+edition = "2024"
+
+
+
+[dependencies]
+#bytemuck is a handy crate for casting around plain data types
+bytemuck = "1"
+#gives us bindings to OpenGL, it's similar to the gl crate but all functions and constants use their real names exactly as you'd see in C code.
+ogl33 = { version = "0.2.0", features = ["debug_error_checks"]}
+beryllium = "0.13"
+#to add the following for release to statically link beryllium
+# beryllium = { version = "0.2.0-alpha.1", default-features = false, features = ["link_static"] }
+
+
+[dev-dependencies]
+#PNG parser
+imagine = "0.5.3"
