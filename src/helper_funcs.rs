@@ -1,5 +1,7 @@
 use ogl33::*;
 
+use std::fs;
+
 //Make setting the color to when clearing the screen into a safe function
 pub fn clear_color(r: f32, g: f32, b: f32, a: f32) {
     unsafe { glClearColor(r, g, b, a) }

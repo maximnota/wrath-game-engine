@@ -16,6 +16,8 @@ use helper_funcs::*;
 use std::time::Instant;
 
 
+use std::fs;
+
 //Window specifications
 //The title is a &str rather than a String because a const must be known at compile time, and a String
 //allocates memory at runtime.
@@ -36,54 +38,6 @@ const VERTICES: [ColoredVertex; 4] = [
 ];
 const INDICES: [TriIndexes; 2] = [[0, 1, 3], [1, 2, 3]];
 
-
-const VERT_SHADER: &str =
-r#"#version 330 core
-layout (location = 0) in vec3 pos;
-layout (location = 1) in vec3 color;
-
-out vec3 vertex_color;
-
-void main() {
-    gl_Position = vec4(pos, 1.0);
-    vertex_color = color;
-}
-"#;
-
-//The fragment shader runs for every pixel the triangle covers, and its job is to output that pixel's color.
-//The color is red, green, blue, alpha, each from 0.0 to 1.0. This one makes everything orange.
-// const FRAG_SHADER: &str = 
-// r#"#version 330 core
-// out vec4 final_color;
-
-// void main() {
-//     final_color = vec4(1.0, 0.5, 0.2, 1.0);
-// }
-// "#;
-
-
-const FRAG_SHADER: &str =
-r#"#version 330 core
-in vec3 vertex_color;
-
-out vec4 final_color;
-
-void main() {
-    final_color = vec4(vertex_color, 1.0);
-}
-"#;
-
-
-// const CHANGING_FRAG_SHADER: &str = 
-// r#"#version 330 core
-// out vec4 final_color;
-
-// uniform vec4 changing_color;
-
-// void main() {
-//     final_color = changing_color;
-// }
-// "#;
 
 fn main() {
     println!("Starting the WRATH engine");
@@ -186,7 +140,10 @@ fn main() {
         glEnableVertexAttribArray(1);
     }
 
-    let shader_program = ShaderProgram::from_vert_Frag(VERT_SHADER, FRAG_SHADER).unwrap();
+    let vert_shader = fs::read_to_string("./shaders/vert_shader.glsl").expect("Failed to load shader source");
+    let frag_shader = fs::read_to_string("./shaders/frag_shader.glsl").expect("Failed to load shader source");
+
+    let shader_program = ShaderProgram::from_vert_Frag(&vert_shader, &frag_shader).unwrap();
     shader_program.use_program();
 
     // let color_location = shader_program
