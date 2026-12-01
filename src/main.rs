@@ -12,6 +12,9 @@ use ogl33::*;
 mod helper_funcs;
 use helper_funcs::*;
 
+//Import for time based controls
+use std::time::Instant;
+
 
 //Window specifications
 //The title is a &str rather than a String because a const must be known at compile time, and a String
@@ -46,6 +49,18 @@ out vec4 final_color;
 
 void main() {
     final_color = vec4(1.0, 0.5, 0.2, 1.0);
+}
+"#;
+
+
+const CHANGING_FRAG_SHADER: &str = 
+r#"#version 330 core
+out vec4 final_color;
+
+uniform vec4 changing_color;
+
+void main() {
+    final_color = changing_color;
 }
 "#;
 
@@ -137,15 +152,16 @@ fn main() {
 
         //Attributes are off by default, so without this the shader wouldn't read from the buffer.
         glEnableVertexAttribArray(0);
-
-
-        //---------- Shader program ----------
-
-        //A program joins the shaders together into one complete pipeline. Linking also checks that they fit
-        //together, such as the outputs of one matching the inputs of the next.
-        let shader_program = ShaderProgram::from_vert_Frag(VERT_SHADER, FRAG_SHADER).unwrap();
-        shader_program.use_program();
     }
+
+    let shader_program = ShaderProgram::from_vert_Frag(VERT_SHADER, CHANGING_FRAG_SHADER).unwrap();
+    shader_program.use_program();
+
+    let color_location = shader_program
+        .uniform_location(c"changing_color")
+        .expect("Couldn't find the changing_color uniform");
+
+    let start_time_val = Instant::now();
 
 
     'main_loop: loop {
@@ -157,7 +173,11 @@ fn main() {
         }
 
         unsafe {
+            let time = start_time_val.elapsed().as_secs_f32();
+            let green = time.sin() / 2.0 + 0.5;
+
             glClear(GL_COLOR_BUFFER_BIT);
+            glUniform4f(color_location, 0.0, green, 0.0, 1.0);
             glDrawElements(GL_TRIANGLES, 6, GL_UNSIGNED_INT, 0 as *const _);
         }
         win.swap_window();

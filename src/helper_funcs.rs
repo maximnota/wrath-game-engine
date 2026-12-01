@@ -178,6 +178,18 @@ impl ShaderProgram {
         unsafe { glUseProgram(self.0) };
     }
 
+
+    ///Get the uniform variable location for changing the variable throughout the runtime.
+    pub fn uniform_location(&self, name:&std::ffi::CStr) -> Option<GLint> {
+        let location = unsafe {
+            glGetUniformLocation(
+                self.0, 
+                name.as_ptr().cast()
+            )
+        };
+        if location != -1 { Some(location) } else {None}
+    }
+
     pub fn info_log(&self) -> String {
         let mut needed_len = 0;
         unsafe { glGetProgramiv(
