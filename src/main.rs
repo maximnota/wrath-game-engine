@@ -24,45 +24,66 @@ const WINDOW_WIDTH: i32 = 800;
 const WINDOW_HEIGHT: i32 = 600;
 
 type Vertex = [f32; 3];
+type ColoredVertex = [f32; 6];
 type TriIndexes = [u32; 3];
 
-const VERTICES: [Vertex; 4] =
-  [[0.5, 0.5, 0.0], [0.5, -0.5, 0.0], [-0.5, -0.5, 0.0], [-0.5, 0.5, 0.0]];
-
+const VERTICES: [ColoredVertex; 4] = [
+    // x     y    z      r    g    b
+    [ 0.5,  0.5, 0.0,   1.0, 0.0, 0.0], // top right: red
+    [ 0.5, -0.5, 0.0,   0.0, 1.0, 0.0], // bottom right: green
+    [-0.5, -0.5, 0.0,   0.0, 0.0, 1.0], // bottom left: blue
+    [-0.5,  0.5, 0.0,   1.0, 1.0, 0.0], // top left: yellow
+];
 const INDICES: [TriIndexes; 2] = [[0, 1, 3], [1, 2, 3]];
 
 
-const VERT_SHADER: &str = 
+const VERT_SHADER: &str =
 r#"#version 330 core
 layout (location = 0) in vec3 pos;
+layout (location = 1) in vec3 color;
+
+out vec3 vertex_color;
 
 void main() {
-    gl_Position = vec4(pos.x, pos.y, pos.z, 1.0);
+    gl_Position = vec4(pos, 1.0);
+    vertex_color = color;
 }
 "#;
 
 //The fragment shader runs for every pixel the triangle covers, and its job is to output that pixel's color.
 //The color is red, green, blue, alpha, each from 0.0 to 1.0. This one makes everything orange.
-const FRAG_SHADER: &str = 
+// const FRAG_SHADER: &str = 
+// r#"#version 330 core
+// out vec4 final_color;
+
+// void main() {
+//     final_color = vec4(1.0, 0.5, 0.2, 1.0);
+// }
+// "#;
+
+
+const FRAG_SHADER: &str =
 r#"#version 330 core
+in vec3 vertex_color;
+
 out vec4 final_color;
 
 void main() {
-    final_color = vec4(1.0, 0.5, 0.2, 1.0);
+    final_color = vec4(vertex_color, 1.0);
 }
 "#;
 
 
-const CHANGING_FRAG_SHADER: &str = 
-r#"#version 330 core
-out vec4 final_color;
+// const CHANGING_FRAG_SHADER: &str = 
+// r#"#version 330 core
+// out vec4 final_color;
 
-uniform vec4 changing_color;
+// uniform vec4 changing_color;
 
-void main() {
-    final_color = changing_color;
-}
-"#;
+// void main() {
+//     final_color = changing_color;
+// }
+// "#;
 
 fn main() {
     println!("Starting the WRATH engine");
@@ -146,20 +167,31 @@ fn main() {
             3,                                       //number of values per vertex: x, y, z
             GL_FLOAT,                                //type of each value (f32)
             GL_FALSE,                                //don't normalize (only matters for integer data)
-            size_of::<Vertex>().try_into().unwrap(), //stride: bytes from one vertex to the next
+            size_of::<ColoredVertex>().try_into().unwrap(), //stride: bytes from one vertex to the next
             0 as *const _,                           //offset of the attribute within the vertex
         );
 
         //Attributes are off by default, so without this the shader wouldn't read from the buffer.
         glEnableVertexAttribArray(0);
+
+        glVertexAttribPointer(
+            1, 
+            3, 
+            GL_FLOAT, 
+            GL_FALSE, 
+            size_of::<ColoredVertex>().try_into().unwrap(), 
+            size_of::<Vertex>() as *const _,
+        );
+
+        glEnableVertexAttribArray(1);
     }
 
-    let shader_program = ShaderProgram::from_vert_Frag(VERT_SHADER, CHANGING_FRAG_SHADER).unwrap();
+    let shader_program = ShaderProgram::from_vert_Frag(VERT_SHADER, FRAG_SHADER).unwrap();
     shader_program.use_program();
 
-    let color_location = shader_program
-        .uniform_location(c"changing_color")
-        .expect("Couldn't find the changing_color uniform");
+    // let color_location = shader_program
+    //     .uniform_location(c"changing_color")
+    //     .expect("Couldn't find the changing_color uniform");
 
     let start_time_val = Instant::now();
 
@@ -173,11 +205,11 @@ fn main() {
         }
 
         unsafe {
-            let time = start_time_val.elapsed().as_secs_f32();
-            let green = time.sin() / 2.0 + 0.5;
+            // let time = start_time_val.elapsed().as_secs_f32();
+            // let green = time.sin() / 2.0 + 0.5;
 
             glClear(GL_COLOR_BUFFER_BIT);
-            glUniform4f(color_location, 0.0, green, 0.0, 1.0);
+            // glUniform4f(color_location, 0.0, green, 0.0, 1.0);
             glDrawElements(GL_TRIANGLES, 6, GL_UNSIGNED_INT, 0 as *const _);
         }
         win.swap_window();
