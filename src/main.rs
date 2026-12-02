@@ -12,10 +12,6 @@ use ogl33::*;
 mod helper_funcs;
 use helper_funcs::*;
 
-//Import for time based controls
-use std::time::Instant;
-
-
 use std::fs;
 
 //Window specifications
@@ -26,15 +22,14 @@ const WINDOW_WIDTH: i32 = 800;
 const WINDOW_HEIGHT: i32 = 600;
 
 type Vertex = [f32; 3];
-type ColoredVertex = [f32; 6];
+type TexturedVertex = [f32; 8];
 type TriIndexes = [u32; 3];
 
-const VERTICES: [ColoredVertex; 4] = [
-    // x     y    z      r    g    b
-    [ 0.5,  0.5, 0.0,   1.0, 0.0, 0.0], // top right: red
-    [ 0.5, -0.5, 0.0,   0.0, 1.0, 0.0], // bottom right: green
-    [-0.5, -0.5, 0.0,   0.0, 0.0, 1.0], // bottom left: blue
-    [-0.5,  0.5, 0.0,   1.0, 1.0, 0.0], // top left: yellow
+const VERTICES: [TexturedVertex; 4] = [
+    [ 0.5,  0.5, 0.0,   1.0, 0.0, 0.0, 1.0, 1.0],
+    [ 0.5, -0.5, 0.0,   0.0, 1.0, 0.0, 1.0, 0.0],
+    [-0.5, -0.5, 0.0,   0.0, 0.0, 1.0, 0.0, 0.0],
+    [-0.5,  0.5, 0.0,   1.0, 1.0, 0.0, 0.0, 1.0], 
 ];
 const INDICES: [TriIndexes; 2] = [[0, 1, 3], [1, 2, 3]];
 
@@ -42,19 +37,12 @@ const INDICES: [TriIndexes; 2] = [[0, 1, 3], [1, 2, 3]];
 fn main() {
     println!("Starting the WRATH engine");
 
-    //Start SDL. This value must stay alive as long as we use SDL, because SDL shuts down when it is dropped.
     let sdl = Sdl::init(init::InitFlags::EVERYTHING);
 
-    //Describe the OpenGL context we want. A context holds all of OpenGL's state for our window.
-    //These must be set BEFORE creating the window, because the context is created together with it.
-    //We ask for 3.3 because that is the version our shaders and ogl33 are made for.
     sdl.set_gl_context_major_version(3).unwrap();
     sdl.set_gl_context_minor_version(3).unwrap();
-    //The Core profile leaves out the old, deprecated parts of OpenGL.
     sdl.set_gl_profile(video::GlProfile::Core).unwrap();
 
-    //macOS only gives out modern OpenGL contexts that are forward compatible, meaning that deprecated features
-    //are fully removed. cfg means this block is only compiled when building for macOS.
     #[cfg(target_os = "macos")]
     {
         sdl.set_gl_context_flags(video::GlContextFlags::FORWARD_COMPATIBLE).unwrap();
@@ -69,14 +57,10 @@ fn main() {
         resizable: false,
     };
 
-    //Create the window and its OpenGL context. Both are destroyed when win is dropped at the end of main, so
-    //the window only stays open for as long as main keeps running.
     let win = sdl
         .create_gl_window(win_args)
         .expect("Couldn't make a window and context");
 
-    //Vsync makes swap_window wait for the screen's next refresh. This prevents tearing and normally stops the
-    //main loop from running as fast as it can. We can still run without it, so a failure is only printed.
     if let Err(e) = win.set_swap_interval(video::GlSwapInterval::Vsync) {
         println!("Couldn't turn on vsync: {e:?}");
     }
@@ -84,15 +68,8 @@ fn main() {
     unsafe {
         load_gl_with(|f_name| win.get_proc_address(f_name.cast()));
 
-        //The color that glClear fills the window with. This only stores it, so nothing is drawn yet.
         clear_color(0.2, 0.3, 0.3, 1.0);
 
-        //---------- Send the triangle to the graphics card ----------
-        //OpenGL works as a state machine: you "bind" an object to make it the current one, and the functions
-        //that follow act on whatever is currently bound.
-
-        //A Vertex Array Object (VAO) remembers how vertex data is laid out and which buffers it comes from.
-        //glGenVertexArrays writes the new object's id into vao. Ids are never 0, so 0 means it failed.
         let vao = VertexArray::new().expect("Couldn't make a VAO");
         vao.bind();
 
@@ -114,30 +91,12 @@ fn main() {
             GL_STATIC_DRAW,
         );
 
-        //To the graphics card the buffer is only bytes, so explain how to read attribute 0 (pos) from it.
-        //This also links the attribute to the VBO that is bound to Array right now.
-        glVertexAttribPointer(
-            0,                                       //attribute index, matches "location = 0" in the shader
-            3,                                       //number of values per vertex: x, y, z
-            GL_FLOAT,                                //type of each value (f32)
-            GL_FALSE,                                //don't normalize (only matters for integer data)
-            size_of::<ColoredVertex>().try_into().unwrap(), //stride: bytes from one vertex to the next
-            0 as *const _,                           //offset of the attribute within the vertex
-        );
-
-        //Attributes are off by default, so without this the shader wouldn't read from the buffer.
-        glEnableVertexAttribArray(0);
-
-        glVertexAttribPointer(
-            1, 
-            3, 
-            GL_FLOAT, 
-            GL_FALSE, 
-            size_of::<ColoredVertex>().try_into().unwrap(), 
-            size_of::<Vertex>() as *const _,
-        );
-
-        glEnableVertexAttribArray(1);
+        //To the graphics card the buffer is only bytes, so explain how to read each attribute from it.
+        //This also links the attributes to the VBO that is bound to Array right now.
+        let stride = size_of::<TexturedVertex>();
+        vertex_attrib(0, 3, stride, 0);                     //position
+        vertex_attrib(1, 3, stride, size_of::<Vertex>());   //color
+        vertex_attrib(2, 2, stride, size_of::<[f32; 6]>()); //texture coordinate
     }
 
     let vert_shader = fs::read_to_string("./shaders/vert_shader.glsl").expect("Failed to load shader source");
@@ -146,12 +105,8 @@ fn main() {
     let shader_program = ShaderProgram::from_vert_Frag(&vert_shader, &frag_shader).unwrap();
     shader_program.use_program();
 
-    // let color_location = shader_program
-    //     .uniform_location(c"changing_color")
-    //     .expect("Couldn't find the changing_color uniform");
-
-    let start_time_val = Instant::now();
-
+    let texture = Texture::from_png("./textures/brick.png").unwrap();
+    texture.bind();
 
     'main_loop: loop {
         while let Some(event) = sdl.poll_events() {
@@ -162,11 +117,7 @@ fn main() {
         }
 
         unsafe {
-            // let time = start_time_val.elapsed().as_secs_f32();
-            // let green = time.sin() / 2.0 + 0.5;
-
             glClear(GL_COLOR_BUFFER_BIT);
-            // glUniform4f(color_location, 0.0, green, 0.0, 1.0);
             glDrawElements(GL_TRIANGLES, 6, GL_UNSIGNED_INT, 0 as *const _);
         }
         win.swap_window();

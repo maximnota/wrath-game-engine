@@ -13,7 +13,7 @@ ogl33 = { version = "0.2.0", features = ["debug_error_checks"]}
 beryllium = "0.13"
 #to add the following for release to statically link beryllium
 # beryllium = { version = "0.2.0-alpha.1", default-features = false, features = ["link_static"] }
-
+png = "0.18"
 
 [dev-dependencies]
 #PNG parser
