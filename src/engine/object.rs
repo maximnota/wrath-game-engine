@@ -7,23 +7,43 @@ use super::shader::ShaderProgram;
 use super::texture::Texture;
 use super::transform::Transform;
 
-/// Where an object's mesh comes from.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub struct ShaderId(pub(crate) usize);
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub struct TextureId(pub(crate) usize);
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub struct ObjectId(pub(crate) usize);
+
 pub enum MeshSource<'p> {
     Primitive(Primitive),
     Model(&'p str),
 }
 
-pub struct Object<'a> {
+impl From<Primitive> for MeshSource<'static> {
+    fn from(primitive: Primitive) -> Self {
+        MeshSource::Primitive(primitive)
+    }
+}
+
+impl<'p> From<&'p str> for MeshSource<'p> {
+    fn from(path: &'p str) -> Self {
+        MeshSource::Model(path)
+    }
+}
+
+pub struct Object {
     mesh: Mesh,
-    shader: &'a ShaderProgram,
-    texture: &'a Texture,
+    pub shader: ShaderId,
+    pub texture: TextureId,
     pub transform: Transform,
 }
-impl<'a> Object<'a> {
+impl Object {
     pub fn new(
         source: MeshSource<'_>,
-        shader: &'a ShaderProgram,
-        texture: &'a Texture,
+        shader: ShaderId,
+        texture: TextureId,
         transform: Option<Transform>
     ) -> Result<Self, String> {
         let mesh = match source {
@@ -47,11 +67,11 @@ impl<'a> Object<'a> {
         })
     }
 
-    pub fn draw(&self) {
-        self.shader.use_program();
-        self.shader.set_mat4(c"model", self.transform.to_mat4());
-        unsafe { glActiveTexture(GL_TEXTURE0); }
-        self.texture.bind();
+    pub fn draw(&self, shader: &ShaderProgram, texture: &Texture) {
+        shader.use_program();
+        shader.set_mat4(c"model", self.transform.to_mat4());
+        unsafe { glActiveTexture(GL_TEXTURE0); } //hook 0, which the_texture reads from
+        texture.bind();
         self.mesh.draw();
     }
 }

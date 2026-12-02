@@ -3,15 +3,10 @@ use super::mesh::Vertex;
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Primitive {
     Cube,
-    /// A flat square in the XZ plane, facing up (+Y). Good as a floor.
     Plane,
-    /// A smooth sphere, 1 unit across.
     Sphere,
-    /// A square-based pyramid with its point at the top.
     Pyramid,
-    /// A flat disc in the XY plane, facing the camera (+Z).
     Circle,
-    /// A flat triangle in the XY plane, facing the camera (+Z), point at the top.
     Triangle,
 }
 
@@ -39,32 +34,26 @@ fn quad_indices(quad_count: u32) -> Vec<u32> {
 
 fn cube() -> (Vec<Vertex>, Vec<u32>) {
     let vertices = vec![
-        // front
         Vertex::new([-0.5, -0.5,  0.5], [ 0.0,  0.0,  1.0], [0.0, 0.0]),
         Vertex::new([ 0.5, -0.5,  0.5], [ 0.0,  0.0,  1.0], [1.0, 0.0]),
         Vertex::new([ 0.5,  0.5,  0.5], [ 0.0,  0.0,  1.0], [1.0, 1.0]),
         Vertex::new([-0.5,  0.5,  0.5], [ 0.0,  0.0,  1.0], [0.0, 1.0]),
-        // back
         Vertex::new([ 0.5, -0.5, -0.5], [ 0.0,  0.0, -1.0], [0.0, 0.0]),
         Vertex::new([-0.5, -0.5, -0.5], [ 0.0,  0.0, -1.0], [1.0, 0.0]),
         Vertex::new([-0.5,  0.5, -0.5], [ 0.0,  0.0, -1.0], [1.0, 1.0]),
         Vertex::new([ 0.5,  0.5, -0.5], [ 0.0,  0.0, -1.0], [0.0, 1.0]),
-        // left
         Vertex::new([-0.5, -0.5, -0.5], [-1.0,  0.0,  0.0], [0.0, 0.0]),
         Vertex::new([-0.5, -0.5,  0.5], [-1.0,  0.0,  0.0], [1.0, 0.0]),
         Vertex::new([-0.5,  0.5,  0.5], [-1.0,  0.0,  0.0], [1.0, 1.0]),
         Vertex::new([-0.5,  0.5, -0.5], [-1.0,  0.0,  0.0], [0.0, 1.0]),
-        // right
         Vertex::new([ 0.5, -0.5,  0.5], [ 1.0,  0.0,  0.0], [0.0, 0.0]),
         Vertex::new([ 0.5, -0.5, -0.5], [ 1.0,  0.0,  0.0], [1.0, 0.0]),
         Vertex::new([ 0.5,  0.5, -0.5], [ 1.0,  0.0,  0.0], [1.0, 1.0]),
         Vertex::new([ 0.5,  0.5,  0.5], [ 1.0,  0.0,  0.0], [0.0, 1.0]),
-        // top
         Vertex::new([-0.5,  0.5,  0.5], [ 0.0,  1.0,  0.0], [0.0, 0.0]),
         Vertex::new([ 0.5,  0.5,  0.5], [ 0.0,  1.0,  0.0], [1.0, 0.0]),
         Vertex::new([ 0.5,  0.5, -0.5], [ 0.0,  1.0,  0.0], [1.0, 1.0]),
         Vertex::new([-0.5,  0.5, -0.5], [ 0.0,  1.0,  0.0], [0.0, 1.0]),
-        // bottom
         Vertex::new([-0.5, -0.5, -0.5], [ 0.0, -1.0,  0.0], [0.0, 0.0]),
         Vertex::new([ 0.5, -0.5, -0.5], [ 0.0, -1.0,  0.0], [1.0, 0.0]),
         Vertex::new([ 0.5, -0.5,  0.5], [ 0.0, -1.0,  0.0], [1.0, 1.0]),
@@ -84,19 +73,16 @@ fn plane() -> (Vec<Vertex>, Vec<u32>) {
     (vertices, quad_indices(1))
 }
 
-/// A "UV sphere": `segments` slices around (like longitude) and `rings` bands from top
-/// to bottom (like latitude). More of each = rounder, but more vertices.
 fn sphere(segments: u32, rings: u32) -> (Vec<Vertex>, Vec<u32>) {
     use std::f32::consts::{PI, TAU};
     let radius = 0.5;
     let mut vertices = Vec::new();
     for ring in 0..=rings {
         let v = ring as f32 / rings as f32;
-        let phi = v * PI; // 0 at the top, PI at the bottom
+        let phi = v * PI;
         for segment in 0..=segments {
             let u = segment as f32 / segments as f32;
             let theta = u * TAU;
-            // On a sphere around the origin, the normal is just the direction to the point
             let normal = [phi.sin() * theta.cos(), phi.cos(), phi.sin() * theta.sin()];
             let position = [normal[0] * radius, normal[1] * radius, normal[2] * radius];
             vertices.push(Vertex::new(position, normal, [u, 1.0 - v]));
@@ -106,15 +92,14 @@ fn sphere(segments: u32, rings: u32) -> (Vec<Vertex>, Vec<u32>) {
     let mut indices = Vec::new();
     for ring in 0..rings {
         for segment in 0..segments {
-            let a = ring * row + segment; // this ring
-            let b = a + row;              // the ring below
+            let a = ring * row + segment;
+            let b = a + row;
             indices.extend([a, a + 1, b, a + 1, b + 1, b]);
         }
     }
     (vertices, indices)
 }
 
-/// 4 triangular sides (each with its own flat normal) plus a square base.
 fn pyramid() -> (Vec<Vertex>, Vec<u32>) {
     let h: f32 = 0.5;
     let apex = [0.0, h, 0.0];
@@ -124,7 +109,6 @@ fn pyramid() -> (Vec<Vertex>, Vec<u32>) {
     for i in 0..4 {
         let a = corners[i];
         let b = corners[(i + 1) % 4];
-        // Flat normal for this side: cross product of two of its edges
         let e1 = [b[0] - a[0], b[1] - a[1], b[2] - a[2]];
         let e2 = [apex[0] - a[0], apex[1] - a[1], apex[2] - a[2]];
         let n = [e1[1] * e2[2] - e1[2] * e2[1], e1[2] * e2[0] - e1[0] * e2[2], e1[0] * e2[1] - e1[1] * e2[0]];
@@ -154,7 +138,6 @@ fn circle(segments: u32) -> (Vec<Vertex>, Vec<u32>) {
     for i in 0..segments {
         let angle = i as f32 / segments as f32 * TAU;
         let (x, y) = (angle.cos() * radius, angle.sin() * radius);
-        // The texture maps onto the circle like a square image with the corners cut off
         vertices.push(Vertex::new([x, y, 0.0], toward_camera, [x + 0.5, y + 0.5]));
     }
     let indices = (0..segments)

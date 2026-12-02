@@ -5,13 +5,9 @@ pub struct Camera {
     pub front: Vec3,
     pub up: Vec3,
     pub yaw: f32,
-    /// Up/down look angle in degrees. Keep it between -89 and 89.
     pub pitch: f32,
-    /// Units per second.
     pub speed: f32,
-    /// Degrees of turn per pixel of mouse movement.
     pub sensitivity: f32,
-    /// Vertical field of view in degrees.
     pub fov: f32
 }
 

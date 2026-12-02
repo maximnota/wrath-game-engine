@@ -2,7 +2,6 @@ use ogl33::*;
 
 use super::buffer::*;
 
-
 #[repr(C)]
 #[derive(Clone, Copy, Debug, bytemuck::Pod, bytemuck::Zeroable)]
 pub struct Vertex {

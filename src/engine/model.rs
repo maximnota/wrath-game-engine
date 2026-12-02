@@ -1,6 +1,5 @@
 use super::mesh::Vertex;
 
-/// Load a Wavefront .obj file into one vertex list and one index list (3 per triangle).
 pub fn load_obj(path: &str) -> Result<(Vec<Vertex>, Vec<u32>), String> {
     let (models, _materials) = tobj::load_obj(path, &tobj::GPU_LOAD_OPTIONS)
         .map_err(|e| format!("Couldn't load model {path}: {e}"))?;
