@@ -1,5 +1,10 @@
 use ogl33::*;
 
+use glam::*;
+
+use std::ffi::CStr;
+
+
 
 //Make setting the color to when clearing the screen into a safe function
 pub fn clear_color(r: f32, g: f32, b: f32, a: f32) {
@@ -27,12 +32,9 @@ impl VertexArray {
     }
 }
 
-/// The types of buffer object that you can have.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum BufferType {
-  /// Array Buffers holds arrays of vertex data for drawing.
   Array = GL_ARRAY_BUFFER as isize,
-  /// Element Array Buffers hold indexes of what vertexes to use for drawing.
   ElementArray = GL_ELEMENT_ARRAY_BUFFER as isize,
 }
 
@@ -208,6 +210,11 @@ impl ShaderProgram {
         if location != -1 { Some(location) } else {None}
     }
 
+    pub fn set_mat4(&self, name: &'static CStr, val: Mat4) {
+        let uniform_location = self.uniform_location(name).unwrap();
+        unsafe {glUniformMatrix4fv(uniform_location, 1, GL_FALSE, val.to_cols_array().as_ptr());}
+    }
+
     pub fn info_log(&self) -> String {
         let mut needed_len = 0;
         unsafe { glGetProgramiv(
@@ -336,6 +343,20 @@ impl Texture {
     }
 }
 
+pub struct Transform{
+    pub position: Vec3, 
+    pub rotation: Quat, 
+    pub scale: Vec3
+}
+impl Transform {
+    pub fn new() -> Transform {
+        Transform { position: Vec3 { x: 0.0, y: 0.0, z: 0.0 }, rotation: Quat::IDENTITY, scale: Vec3 { x: 1.0, y: 1.0, z: 1.0 } }
+    }
+    pub fn to_mat4(&self) -> Mat4{
+        Mat4::from_scale_rotation_translation(self.scale, self.rotation, self.position)
+    }
+}
+
 pub type TexturedVertex = [f32; 8];
 pub type TriIndexes = [u32; 3];
 
@@ -347,6 +368,7 @@ pub struct Object<'a> {
     index_count: i32,
     shader: &'a ShaderProgram,
     texture: &'a Texture,
+    pub transform: Transform,
 }
 impl<'a> Object<'a> {
     pub fn new(
@@ -354,6 +376,7 @@ impl<'a> Object<'a> {
         indices: &[TriIndexes],
         shader: &'a ShaderProgram,
         texture: &'a Texture,
+        transform: Option<Transform>
     ) -> Result<Self, String> {
         let vao = VertexArray::new().ok_or_else(|| "Couldn't make a VAO".to_string())?;
         vao.bind();
@@ -373,6 +396,8 @@ impl<'a> Object<'a> {
 
         VertexArray::clear_binding();
 
+        let transform = transform.unwrap_or_else(Transform::new);
+
         Ok(Self {
             vao,
             _vbo: vbo,
@@ -380,14 +405,61 @@ impl<'a> Object<'a> {
             index_count: (indices.len() * 3).try_into().unwrap(),
             shader,
             texture,
+            transform,
         })
     }
 
     pub fn draw(&self) {
         self.shader.use_program();
+        self.shader.set_mat4(c"model", self.transform.to_mat4());
         self.vao.bind();
         unsafe { glActiveTexture(GL_TEXTURE0); } //hook 0, which the_texture reads from
         self.texture.bind();
         unsafe { glDrawElements(GL_TRIANGLES, self.index_count, GL_UNSIGNED_INT, 0 as *const _); }
+    }
+}
+
+
+pub struct Camera {
+    pub position: Vec3,
+    pub front: Vec3,
+    pub up: Vec3,
+    pub yaw: f32,
+    /// Up/down look angle in degrees. Keep it between -89 and 89.
+    pub pitch: f32,
+    /// Units per second.
+    pub speed: f32,
+    /// Degrees of turn per pixel of mouse movement.
+    pub sensitivity: f32,
+    /// Vertical field of view in degrees.
+    pub fov: f32
+}
+
+impl Camera {
+    pub fn new(position: Vec3) -> Camera {
+        Camera {
+            position,
+            front: Vec3::new(0.0, 0.0, -1.0),
+            up: Vec3::Y,
+            yaw: -90.0,
+            pitch: 0.0,
+            speed: 2.5,
+            sensitivity: 0.1,
+            fov: 45.0,
+        }
+    }
+
+    pub fn view_matrix(&self) -> Mat4{
+        glam::camera::rh::view::look_at_mat4(self.position, self.position + self.front, self.up)
+    }
+
+    pub fn update_front(&mut self) {
+        let yaw = self.yaw.to_radians();
+        let pitch = self.pitch.to_radians();
+        self.front = Vec3::new(
+            yaw.cos() * pitch.cos(),
+            pitch.sin(),
+            yaw.sin() * pitch.cos(),
+        ).normalize();
     }
 }
