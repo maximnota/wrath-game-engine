@@ -22,51 +22,9 @@ const SCANCODE_A: i32 = 4;
 const SCANCODE_S: i32 = 22;
 const SCANCODE_D: i32 = 7;
 const SCANCODE_ESCAPE: i32 = 41;
+
 const WINDOW_WIDTH: i32 = 800;
 const WINDOW_HEIGHT: i32 = 600;
-
-
-const VERTICES: [TexturedVertex; 24] = [
-    // front
-    [-0.5, -0.5,  0.5,   1.0, 1.0, 1.0,   0.0, 0.0],
-    [ 0.5, -0.5,  0.5,   1.0, 1.0, 1.0,   1.0, 0.0],
-    [ 0.5,  0.5,  0.5,   1.0, 1.0, 1.0,   1.0, 1.0],
-    [-0.5,  0.5,  0.5,   1.0, 1.0, 1.0,   0.0, 1.0],
-    // back
-    [ 0.5, -0.5, -0.5,   1.0, 1.0, 1.0,   0.0, 0.0],
-    [-0.5, -0.5, -0.5,   1.0, 1.0, 1.0,   1.0, 0.0],
-    [-0.5,  0.5, -0.5,   1.0, 1.0, 1.0,   1.0, 1.0],
-    [ 0.5,  0.5, -0.5,   1.0, 1.0, 1.0,   0.0, 1.0],
-    // left
-    [-0.5, -0.5, -0.5,   1.0, 1.0, 1.0,   0.0, 0.0],
-    [-0.5, -0.5,  0.5,   1.0, 1.0, 1.0,   1.0, 0.0],
-    [-0.5,  0.5,  0.5,   1.0, 1.0, 1.0,   1.0, 1.0],
-    [-0.5,  0.5, -0.5,   1.0, 1.0, 1.0,   0.0, 1.0],
-    // right
-    [ 0.5, -0.5,  0.5,   1.0, 1.0, 1.0,   0.0, 0.0],
-    [ 0.5, -0.5, -0.5,   1.0, 1.0, 1.0,   1.0, 0.0],
-    [ 0.5,  0.5, -0.5,   1.0, 1.0, 1.0,   1.0, 1.0],
-    [ 0.5,  0.5,  0.5,   1.0, 1.0, 1.0,   0.0, 1.0],
-    // top
-    [-0.5,  0.5,  0.5,   1.0, 1.0, 1.0,   0.0, 0.0],
-    [ 0.5,  0.5,  0.5,   1.0, 1.0, 1.0,   1.0, 0.0],
-    [ 0.5,  0.5, -0.5,   1.0, 1.0, 1.0,   1.0, 1.0],
-    [-0.5,  0.5, -0.5,   1.0, 1.0, 1.0,   0.0, 1.0],
-    // bottom
-    [-0.5, -0.5, -0.5,   1.0, 1.0, 1.0,   0.0, 0.0],
-    [ 0.5, -0.5, -0.5,   1.0, 1.0, 1.0,   1.0, 0.0],
-    [ 0.5, -0.5,  0.5,   1.0, 1.0, 1.0,   1.0, 1.0],
-    [-0.5, -0.5,  0.5,   1.0, 1.0, 1.0,   0.0, 1.0],
-];
-// 2 triangles per face, 6 faces = 12 triangles.
-const INDICES: [TriIndexes; 12] = [
-    [0, 1, 2], [0, 2, 3], // front
-    [4, 5, 6], [4, 6, 7], // back
-    [8, 9, 10], [8, 10, 11], // left
-    [12, 13, 14], [12, 14, 15], // right
-    [16, 17, 18], [16, 18, 19], // top
-    [20, 21, 22], [20, 22, 23], // bottom
-];
 
 
 fn main() {
@@ -77,7 +35,8 @@ fn main() {
     sdl.set_gl_context_major_version(3).unwrap();
     sdl.set_gl_context_minor_version(3).unwrap();
     sdl.set_gl_profile(video::GlProfile::Core).unwrap();
-    sdl.set_gl_depth_bits(24).unwrap(); // ask for a depth buffer so 3D faces sort correctly
+    sdl.set_gl_depth_bits(24).unwrap();
+
 
     #[cfg(target_os = "macos")]
     {
@@ -111,7 +70,6 @@ fn main() {
     let vert_shader = fs::read_to_string("./shaders/vert_shader.glsl").expect("Failed to load shader source");
     let frag_shader = fs::read_to_string("./shaders/frag_shader.glsl").expect("Failed to load shader source");
 
-    // Use the real pixel size (Retina screens have more pixels than the window's point size)
     let (w, h) = win.get_drawable_size();
     unsafe { glViewport(0, 0, w, h); }
     let aspect = w as f32 / h.max(1) as f32;
@@ -122,9 +80,25 @@ fn main() {
 
     let texture = Texture::from_png("./textures/brick.png").unwrap();
 
-    let mut cube = Object::new(&VERTICES, &INDICES, &shader_program, &texture, None).unwrap();
+    let mut cube = Object::new(MeshSource::Primitive(Primitive::Cube), &shader_program, &texture, None).unwrap();
 
-    // Starts 3 units back, same as the old fixed view matrix
+    let mut showcase: Vec<Object> = [
+        MeshSource::Primitive(Primitive::Cube),
+        MeshSource::Primitive(Primitive::Plane),
+        MeshSource::Primitive(Primitive::Sphere),
+        MeshSource::Primitive(Primitive::Pyramid),
+        MeshSource::Primitive(Primitive::Circle),
+        MeshSource::Primitive(Primitive::Triangle),
+        MeshSource::Model("./models/pyramid.obj"),
+    ]
+    .into_iter()
+    .map(|source| Object::new(source, &shader_program, &texture, None).unwrap())
+    .collect();
+    let showcase_count = showcase.len() as f32;
+    for (i, object) in showcase.iter_mut().enumerate() {
+        object.transform.position = Vec3::new((i as f32 - (showcase_count - 1.0) / 2.0) * 1.2, -1.5, 0.0);
+    }
+
     let mut camera = Camera::new(Vec3::new(0.0, 0.0, 3.0));
     
     let projection = camera::rh::proj::opengl::perspective(camera.fov.to_radians(), aspect, 0.1, 100.0);
@@ -144,7 +118,6 @@ fn main() {
 
     let start_time = Instant::now();
 
-    // FPS tracking: count frames, print once per second
     let mut fps_frames: u32 = 0;
     let mut fps_timer = Instant::now();
 
@@ -213,7 +186,6 @@ fn main() {
         let delta_time = last_frame.elapsed().as_secs_f32();
         last_frame = Instant::now();
 
-        // WASD movement: add up the directions, then normalize so diagonals aren't faster
         let right = camera.front.cross(camera.up).normalize();
         let mut direction = Vec3::ZERO;
         if key_forward { direction += camera.front; }
@@ -228,11 +200,9 @@ fn main() {
 
         let time_elapsed = start_time.elapsed().as_secs_f32();
 
-        let axis: Vec3 = Vec3::new(0.5, 1.0, 0.0).normalize();
-        for pos in cubes_pos {
-            cube.transform.position = pos;
-            cube.transform.rotation = Quat::from_axis_angle(axis, time_elapsed * 50f32.to_radians());
-            cube.draw();
+        for object in showcase.iter_mut() {
+            object.transform.rotation = Quat::from_rotation_y(time_elapsed * 0.5);
+            object.draw();
         }
 
         
