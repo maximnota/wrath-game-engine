@@ -1,0 +1,75 @@
+use ogl33::*;
+
+pub struct Texture(pub GLuint);
+impl Texture {
+    pub fn new() -> Option<Self> {
+        let mut texture = 0;
+        unsafe { glGenTextures(1, &mut texture); };
+        if texture != 0 { Some(Self(texture)) }
+        else {None}
+    }
+
+    pub fn bind(&self) {
+        unsafe { glBindTexture(GL_TEXTURE_2D, self.0); }
+    }
+
+    pub fn from_png(path: &str) -> Result<Self, String> {
+        let file = std::fs::File::open(path)
+            .map_err(|e| format!("Couldn't open path {path}: {e}"))?;
+        let mut decoder = png::Decoder::new(std::io::BufReader::new(file));
+        decoder.set_transformations(
+            png::Transformations::normalize_to_color8()|
+            png::Transformations::ALPHA
+        );
+
+        let mut reader = decoder.read_info()
+            .map_err(|e| format!("Couldn't decode path {path}: {e}"))?;
+
+        let size = reader.output_buffer_size()
+            .ok_or_else(|| format!("{path} is too large"))?;
+
+        let mut pixels = vec![0; size];
+
+        let info = reader.next_frame(&mut pixels)
+            .map_err(|e| format!("Couldn't decode {path}: {e}"))?;
+
+        if info.color_type != png::ColorType::Rgba {
+            return Err(format!("{path} must be a color PNG, not grayscale"))
+        }
+
+        let flipped: Vec<u8> = pixels[..info.buffer_size()]
+            .chunks_exact(info.line_size)
+            .rev()
+            .flatten()
+            .copied()
+            .collect();
+
+        let texture = Self::new()
+            .ok_or_else(|| "Couldn't make a texture".to_string())?;
+        texture.bind();
+
+        unsafe {
+            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_REPEAT as GLint);
+            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_REPEAT as GLint);
+
+            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR_MIPMAP_LINEAR as GLint);
+            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR as GLint);
+
+            glTexImage2D(
+                GL_TEXTURE_2D,
+                0,
+                GL_RGBA as GLint,
+                info.width.try_into().unwrap(),
+                info.height.try_into().unwrap(),
+                0,
+                GL_RGBA,
+                GL_UNSIGNED_BYTE,
+                flipped.as_ptr().cast(),
+            );
+            glGenerateMipmap(GL_TEXTURE_2D);
+        }
+
+        Ok(texture)
+
+    }
+}

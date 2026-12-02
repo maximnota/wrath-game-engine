@@ -4,8 +4,8 @@
 use beryllium::*;
 use ogl33::*;
 
-mod helper_funcs;
-use helper_funcs::*;
+mod engine;
+use engine::*;
 
 use std::fs;
 
@@ -131,14 +131,14 @@ fn main() {
     shader_program.set_mat4(c"projection", projection);
 
 
-    // Which movement keys are held right now (updated from key events)
     let mut key_forward = false;
     let mut key_back = false;
     let mut key_left = false;
     let mut key_right = false;
 
-    // Hide the cursor and lock it to the window; mouse events then report movement amounts
-    if sdl.set_relative_mouse_mode(true).is_err() {
+
+    let mut mouse_locked = sdl.set_relative_mouse_mode(true).is_ok();
+    if !mouse_locked {
         println!("Couldn't turn on relative mouse mode");
     }
 
@@ -183,11 +183,18 @@ fn main() {
                         SCANCODE_S => key_back = pressed,
                         SCANCODE_A => key_left = pressed,
                         SCANCODE_D => key_right = pressed,
-                        SCANCODE_ESCAPE if pressed => break 'main_loop,
+                        SCANCODE_ESCAPE if pressed => {
+                            let _ = sdl.set_relative_mouse_mode(false);
+                            mouse_locked = false;
+                        },
                         _ => (),
                     }
                 },
-                (events::Event::MouseMotion { x_delta, y_delta, .. }, _) => {
+                (events::Event::MouseButton { pressed: true, .. }, _) if !mouse_locked => {
+                    mouse_locked = sdl.set_relative_mouse_mode(true).is_ok();
+                },
+                // Only turn the camera while the mouse is locked
+                (events::Event::MouseMotion { x_delta, y_delta, .. }, _) if mouse_locked => {
                     camera.yaw += x_delta as f32 * camera.sensitivity;
                     // Screen Y goes down, pitch goes up, hence the minus
                     camera.pitch -= y_delta as f32 * camera.sensitivity;
