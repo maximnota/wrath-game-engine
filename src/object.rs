@@ -38,6 +38,7 @@ pub struct Object {
     pub shader: ShaderId,
     pub texture: TextureId,
     pub transform: Transform,
+    pub visible: bool,
 }
 impl Object {
     pub fn new(
@@ -64,6 +65,7 @@ impl Object {
             shader,
             texture,
             transform,
+            visible: true,
         })
     }
 

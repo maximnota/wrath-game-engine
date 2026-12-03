@@ -10,6 +10,7 @@ pub struct Camera {
     pub sensitivity: f32,
     pub fov: f32,
     pub orthographic: Option<f32>,
+    pub orthographic_min_width: Option<f32>,
 }
 
 impl Camera {
@@ -24,6 +25,7 @@ impl Camera {
             sensitivity: 0.1,
             fov: 45.0,
             orthographic: None,
+            orthographic_min_width: None,
         }
     }
 
@@ -34,7 +36,8 @@ impl Camera {
     pub fn projection_matrix(&self, aspect: f32) -> Mat4 {
         match self.orthographic {
             Some(height) => {
-                let half_height = height / 2.0;
+                let min_width = self.orthographic_min_width.unwrap_or(0.0);
+                let half_height = (height / 2.0).max(min_width / 2.0 / aspect);
                 let half_width = half_height * aspect;
                 camera::rh::proj::opengl::orthographic(-half_width, half_width, -half_height, half_height, 0.1, 100.0)
             }

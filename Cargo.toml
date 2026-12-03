@@ -17,6 +17,7 @@ png = "0.18"
 glam = "0.34.3"
 tobj = "4.0.5"
 kira = "0.12.6"
+fastrand = "2.5.0"
 
 [dev-dependencies]
 #PNG parser

@@ -9,6 +9,7 @@ use super::camera::Camera;
 use super::input::Key;
 use super::object::*;
 use super::shader::ShaderProgram;
+use super::sound::{SoundId, SoundManager};
 use super::texture::Texture;
 use super::clear_color;
 
@@ -33,6 +34,7 @@ pub struct Engine {
     aspect: f32,
     running: bool,
     start_time: Instant,
+    sound: Option<SoundManager>,
 
     win: video::GlWindow,
     sdl: Sdl,
@@ -88,6 +90,13 @@ impl Engine {
             aspect: 1.0,
             running: true,
             start_time: Instant::now(),
+            sound: match SoundManager::new() {
+                Ok(sound) => Some(sound),
+                Err(e) => {
+                    println!("{e}, sound is turned off");
+                    None
+                }
+            },
             win,
             sdl,
         };
@@ -118,9 +127,33 @@ impl Engine {
         Ok(TextureId(self.textures.len() - 1))
     }
 
-    pub fn add_texture_png(&mut self, bytes: &[u8], name: &str) -> Result<TextureId, String> {
-        self.textures.push(Texture::from_png_bytes(bytes, name)?);
+    pub fn load_sound(&mut self, path: &str) -> Result<SoundId, String> {
+        match &mut self.sound {
+            Some(sound) => sound.load_sound(path),
+            None => Ok(SoundId(0)),
+        }
+    }
+
+    pub fn add_sound(&mut self, bytes: &'static [u8], name: &str) -> Result<SoundId, String> {
+        match &mut self.sound {
+            Some(sound) => sound.add_sound(bytes, name),
+            None => Ok(SoundId(0)),
+        }
+    }
+
+    pub fn play_sound(&mut self, id: SoundId) {
+        if let Some(sound) = &mut self.sound {
+            sound.play_sound(id);
+        }
+    }
+
+    pub fn add_texture_png(&mut self, bytes: &[u8], name: &str, pixel_art: bool) -> Result<TextureId, String> {
+        self.textures.push(Texture::from_png_bytes(bytes, name, pixel_art)?);
         Ok(TextureId(self.textures.len() - 1))
+    }
+
+    pub fn set_background_color(&mut self, r: f32, g: f32, b: f32) {
+        clear_color(r, g, b, 1.0);
     }
 
     pub fn add_object<'p>(&mut self, source: impl Into<MeshSource<'p>>, texture: TextureId) -> Result<ObjectId, String> {
@@ -239,7 +272,7 @@ impl Engine {
             shader.set_mat4(c"projection", projection);
         }
 
-        for object in &self.objects {
+        for object in self.objects.iter().filter(|object| object.visible) {
             object.draw(&self.shaders[object.shader.0], &self.textures[object.texture.0]);
         }
     }

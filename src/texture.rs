@@ -16,14 +16,14 @@ impl Texture {
     pub fn from_png(path: &str) -> Result<Self, String> {
         let file = std::fs::File::open(path)
             .map_err(|e| format!("Couldn't open path {path}: {e}"))?;
-        Self::from_png_reader(std::io::BufReader::new(file), path)
+        Self::from_png_reader(std::io::BufReader::new(file), path, false)
     }
 
-    pub fn from_png_bytes(bytes: &[u8], name: &str) -> Result<Self, String> {
-        Self::from_png_reader(std::io::Cursor::new(bytes), name)
+    pub fn from_png_bytes(bytes: &[u8], name: &str, pixel_art: bool) -> Result<Self, String> {
+        Self::from_png_reader(std::io::Cursor::new(bytes), name, pixel_art)
     }
 
-    fn from_png_reader<R: std::io::BufRead + std::io::Seek>(source: R, path: &str) -> Result<Self, String> {
+    fn from_png_reader<R: std::io::BufRead + std::io::Seek>(source: R, path: &str, pixel_art: bool) -> Result<Self, String> {
         let mut decoder = png::Decoder::new(source);
         decoder.set_transformations(
             png::Transformations::normalize_to_color8()|
@@ -60,8 +60,13 @@ impl Texture {
             glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_REPEAT as GLint);
             glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_REPEAT as GLint);
 
-            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR_MIPMAP_LINEAR as GLint);
-            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR as GLint);
+            if pixel_art {
+                glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST as GLint);
+                glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST as GLint);
+            } else {
+                glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR_MIPMAP_LINEAR as GLint);
+                glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR as GLint);
+            }
 
             glTexImage2D(
                 GL_TEXTURE_2D,
