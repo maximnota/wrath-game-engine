@@ -1,7 +1,6 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
-mod engine;
-use engine::*;
+use wrath_game_engine::*;
 
 use glam::*;
 

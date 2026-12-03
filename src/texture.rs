@@ -16,7 +16,15 @@ impl Texture {
     pub fn from_png(path: &str) -> Result<Self, String> {
         let file = std::fs::File::open(path)
             .map_err(|e| format!("Couldn't open path {path}: {e}"))?;
-        let mut decoder = png::Decoder::new(std::io::BufReader::new(file));
+        Self::from_png_reader(std::io::BufReader::new(file), path)
+    }
+
+    pub fn from_png_bytes(bytes: &[u8], name: &str) -> Result<Self, String> {
+        Self::from_png_reader(std::io::Cursor::new(bytes), name)
+    }
+
+    fn from_png_reader<R: std::io::BufRead + std::io::Seek>(source: R, path: &str) -> Result<Self, String> {
+        let mut decoder = png::Decoder::new(source);
         decoder.set_transformations(
             png::Transformations::normalize_to_color8()|
             png::Transformations::ALPHA

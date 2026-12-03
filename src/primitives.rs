@@ -8,6 +8,7 @@ pub enum Primitive {
     Pyramid,
     Circle,
     Triangle,
+    Quad,
 }
 
 impl Primitive {
@@ -19,6 +20,7 @@ impl Primitive {
             Primitive::Pyramid => pyramid(),
             Primitive::Circle => circle(32),
             Primitive::Triangle => triangle(),
+            Primitive::Quad => quad(),
         }
     }
 }
@@ -154,4 +156,15 @@ fn triangle() -> (Vec<Vertex>, Vec<u32>) {
         Vertex::new([ 0.0,  0.5, 0.0], toward_camera, [0.5, 1.0]),
     ];
     (vertices, vec![0, 1, 2])
+}
+
+fn quad() -> (Vec<Vertex>, Vec<u32>) {
+    let toward_camera = [0.0, 0.0, 1.0];
+    let vertices = vec![
+        Vertex::new([-0.5, -0.5, 0.0], toward_camera, [0.0, 0.0]),
+        Vertex::new([ 0.5, -0.5, 0.0], toward_camera, [1.0, 0.0]),
+        Vertex::new([ 0.5,  0.5, 0.0], toward_camera, [1.0, 1.0]),
+        Vertex::new([-0.5,  0.5, 0.0], toward_camera, [0.0, 1.0]),
+    ];
+    (vertices, quad_indices(1))
 }

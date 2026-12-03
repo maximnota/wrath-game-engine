@@ -9,6 +9,8 @@ impl Key {
     pub const S: Key = Key(22);
     pub const W: Key = Key(26);
     pub const ESCAPE: Key = Key(41);
+    pub const DOWN: Key = Key(81);
+    pub const UP: Key = Key(82);
     pub const SPACE: Key = Key(44);
     pub const LEFT_SHIFT: Key = Key(225);
 }

@@ -12,8 +12,8 @@ use super::shader::ShaderProgram;
 use super::texture::Texture;
 use super::clear_color;
 
-const DEFAULT_VERT_SHADER: &str = "./shaders/vert_shader.glsl";
-const DEFAULT_FRAG_SHADER: &str = "./shaders/frag_shader.glsl";
+const DEFAULT_VERT_SHADER: &str = include_str!("../shaders/vert_shader.glsl");
+const DEFAULT_FRAG_SHADER: &str = include_str!("../shaders/frag_shader.glsl");
 
 pub struct Engine {
     pub camera: Camera,
@@ -91,7 +91,7 @@ impl Engine {
             win,
             sdl,
         };
-        engine.default_shader = engine.load_shader(DEFAULT_VERT_SHADER, DEFAULT_FRAG_SHADER)?;
+        engine.default_shader = engine.add_shader(DEFAULT_VERT_SHADER, DEFAULT_FRAG_SHADER)?;
         engine.update_viewport();
         Ok(engine)
     }
@@ -101,7 +101,11 @@ impl Engine {
             .map_err(|e| format!("Couldn't read shader {vert_path}: {e}"))?;
         let frag = std::fs::read_to_string(frag_path)
             .map_err(|e| format!("Couldn't read shader {frag_path}: {e}"))?;
-        self.shaders.push(ShaderProgram::from_vert_Frag(&vert, &frag)?);
+        self.add_shader(&vert, &frag)
+    }
+
+    pub fn add_shader(&mut self, vert_source: &str, frag_source: &str) -> Result<ShaderId, String> {
+        self.shaders.push(ShaderProgram::from_vert_Frag(vert_source, frag_source)?);
         Ok(ShaderId(self.shaders.len() - 1))
     }
 
@@ -111,6 +115,11 @@ impl Engine {
 
     pub fn load_texture(&mut self, path: &str) -> Result<TextureId, String> {
         self.textures.push(Texture::from_png(path)?);
+        Ok(TextureId(self.textures.len() - 1))
+    }
+
+    pub fn add_texture_png(&mut self, bytes: &[u8], name: &str) -> Result<TextureId, String> {
+        self.textures.push(Texture::from_png_bytes(bytes, name)?);
         Ok(TextureId(self.textures.len() - 1))
     }
 
@@ -223,9 +232,7 @@ impl Engine {
         unsafe { glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT); }
 
         let view = self.camera.view_matrix();
-        let projection = camera::rh::proj::opengl::perspective(
-            self.camera.fov.to_radians(), self.aspect, 0.1, 100.0,
-        );
+        let projection = self.camera.projection_matrix(self.aspect);
         for shader in &self.shaders {
             shader.use_program();
             shader.set_mat4(c"view", view);
