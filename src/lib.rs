@@ -13,6 +13,7 @@ mod primitives;
 mod shader;
 mod texture;
 mod transform;
+mod sound;
 
 pub use app::*;
 pub use buffer::*;
@@ -24,6 +25,7 @@ pub use primitives::*;
 pub use shader::*;
 pub use texture::*;
 pub use transform::*;
+pub use sound::*;
 
 pub fn clear_color(r: f32, g: f32, b: f32, a: f32) {
     unsafe { glClearColor(r, g, b, a) }
