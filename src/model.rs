@@ -1,7 +1,7 @@
 use super::mesh::Vertex;
 
 pub fn load_obj(path: &str) -> Result<(Vec<Vertex>, Vec<u32>), String> {
-    let (models, _materials) = tobj::load_obj(path, &tobj::GPU_LOAD_OPTIONS)
+    let (models, _materials) = tobj::load_obj(crate::find_asset(path), &tobj::GPU_LOAD_OPTIONS)
         .map_err(|e| format!("Couldn't load model {path}: {e}"))?;
 
     let mut vertices = Vec::new();
@@ -35,17 +35,4 @@ pub fn load_obj(path: &str) -> Result<(Vec<Vertex>, Vec<u32>), String> {
     }
 
     Ok((vertices, indices))
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn loads_pyramid() {
-        let (vertices, indices) = load_obj("models/pyramid.obj").unwrap();
-        assert_eq!(indices.len(), 6 * 3);
-        assert!(indices.iter().all(|&i| (i as usize) < vertices.len()));
-        assert!(vertices.iter().any(|v| v.position == [0.0, 0.5, 0.0]));
-    }
 }

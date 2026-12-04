@@ -15,6 +15,8 @@ mod texture;
 mod transform;
 mod sound;
 mod particles;
+mod text;
+mod assets;
 
 pub use app::*;
 pub use buffer::*;
@@ -28,6 +30,8 @@ pub use texture::*;
 pub use transform::*;
 pub use sound::*;
 pub use particles::*;
+pub use text::*;
+pub use assets::*;
 
 pub fn clear_color(r: f32, g: f32, b: f32, a: f32) {
     unsafe { glClearColor(r, g, b, a) }

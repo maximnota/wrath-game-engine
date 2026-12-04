@@ -126,9 +126,51 @@ impl ShaderProgram {
         if location != -1 { Some(location) } else {None}
     }
 
+    ///Set Mat4 uniform
     pub fn set_mat4(&self, name: &'static CStr, val: Mat4) {
-        let uniform_location = self.uniform_location(name).unwrap();
-        unsafe {glUniformMatrix4fv(uniform_location, 1, GL_FALSE, val.to_cols_array().as_ptr());}
+        if let Some(uniform_location) = self.uniform_location(name) {
+            unsafe {glUniformMatrix4fv(uniform_location, 1, GL_FALSE, val.to_cols_array().as_ptr());}
+        }
+    }
+
+    ///Set Vec4 uniform
+    pub fn set_vec4(&self, name: &'static CStr, val: Vec4) {
+        if let Some(uniform_location) = self.uniform_location(name) {
+            unsafe {glUniform4fv(uniform_location, 1, val.to_array().as_ptr());}
+        }
+    }
+
+    pub fn set_i32(&self, name: &'static CStr, val: i32) {
+        if let Some(uniform_location) = self.uniform_location(name) {
+            unsafe { glUniform1i(uniform_location, val); }
+        }
+    }
+
+    pub fn set_vec3_array(&self, name: &'static CStr, values: &[Vec3]) {
+        if let Some(uniform_location) = self.uniform_location(name) {
+            let flat: Vec<f32> = values.iter().flat_map(|value| value.to_array()).collect();
+            unsafe { glUniform3fv(uniform_location, values.len() as GLsizei, flat.as_ptr()); }
+        }
+    }
+
+    pub fn set_f32_array(&self, name: &'static CStr, values: &[f32]) {
+        if let Some(uniform_location) = self.uniform_location(name) {
+            unsafe { glUniform1fv(uniform_location, values.len() as GLsizei, values.as_ptr()); }
+        }
+    }
+
+    pub fn set_f32(&self, name: &'static CStr, val: f32) {
+        if let Some(uniform_location) = self.uniform_location(name) {
+            unsafe { glUniform1f(uniform_location, val); }
+        }
+    }
+
+    ///Set Vec3 uniform
+    pub fn set_vec3(&self, name: &'static CStr, val: Vec3) {
+        if let Some(uniform_location) = self.uniform_location(name) {
+            unsafe {glUniform3fv(uniform_location, 1, val.to_array().as_ptr());}
+        }
+
     }
 
     pub fn info_log(&self) -> String {
@@ -159,7 +201,7 @@ impl ShaderProgram {
         unsafe { glDeleteProgram(self.0);}
     }
 
-    pub fn from_vert_Frag(vert: &str, frag: &str) -> Result<Self, String> {
+    pub fn from_vert_frag(vert: &str, frag: &str) -> Result<Self, String> {
         let p = Self::new()
             .ok_or_else(|| "Couldn't allocate a program".to_string())?;
         let v = Shader::from_source(ShaderType::Vertex, vert)

@@ -9,6 +9,7 @@ pub enum Primitive {
     Circle,
     Triangle,
     Quad,
+    Mobius,
 }
 
 impl Primitive {
@@ -21,6 +22,7 @@ impl Primitive {
             Primitive::Circle => circle(32),
             Primitive::Triangle => triangle(),
             Primitive::Quad => quad(),
+            Primitive::Mobius => mobius(384, 32),
         }
     }
 }
@@ -167,4 +169,52 @@ fn quad() -> (Vec<Vertex>, Vec<u32>) {
         Vertex::new([-0.5,  0.5, 0.0], toward_camera, [0.0, 1.0]),
     ];
     (vertices, quad_indices(1))
+}
+
+fn mobius(segments: u32, sides: u32) -> (Vec<Vertex>, Vec<u32>) {
+    use glam::Vec3;
+    use std::f32::consts::{PI, TAU};
+    let length = 0.5;
+    let depth = 0.56;
+    let lift = 0.072;
+    let half_width = 0.128;
+    let half_thickness = 0.01;
+    let soft_sign = |x: f32| x.signum() * x.abs().powf(0.4);
+    let center = |u: f32| Vec3::new(length * u.sin(), lift * u.cos(), depth * u.sin() * u.cos());
+    let point = |u: f32, around: f32| {
+        let t = u / TAU;
+        let twist = PI * (t - 0.6 * (TAU * t).sin() / TAU);
+        let tangent = (center(u + 0.0001) - center(u - 0.0001)).normalize();
+        let up = (Vec3::Y - tangent * Vec3::Y.dot(tangent)).normalize();
+        let side = tangent.cross(up);
+        let width = up * twist.cos() + side * twist.sin();
+        let thickness = side * twist.cos() - up * twist.sin();
+        center(u) + width * soft_sign(around.cos()) * half_width + thickness * soft_sign(around.sin()) * half_thickness
+    };
+    let step = 0.0005;
+    let mut vertices = Vec::new();
+    for segment in 0..segments {
+        let u = segment as f32 / segments as f32 * TAU;
+        for side in 0..sides {
+            let around = side as f32 / sides as f32 * TAU;
+            let position = point(u, around);
+            let along = point(u + step, around) - point(u - step, around);
+            let across = point(u, around + step) - point(u, around - step);
+            let normal = along.cross(across).normalize_or_zero();
+            vertices.push(Vertex::new(position.to_array(), normal.to_array(), [u / TAU, around / TAU]));
+        }
+    }
+    let mut indices = Vec::new();
+    for segment in 0..segments {
+        let next = (segment + 1) % segments;
+        let offset = if next == 0 { sides / 2 } else { 0 };
+        for side in 0..sides {
+            let a = segment * sides + side;
+            let b = segment * sides + (side + 1) % sides;
+            let c = next * sides + (side + offset) % sides;
+            let d = next * sides + (side + 1 + offset) % sides;
+            indices.extend([a, c, d, a, d, b]);
+        }
+    }
+    (vertices, indices)
 }

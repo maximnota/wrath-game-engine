@@ -14,7 +14,7 @@ impl Texture {
     }
 
     pub fn from_png(path: &str) -> Result<Self, String> {
-        let file = std::fs::File::open(path)
+        let file = std::fs::File::open(crate::find_asset(path))
             .map_err(|e| format!("Couldn't open path {path}: {e}"))?;
         Self::from_png_reader(std::io::BufReader::new(file), path, false)
     }
@@ -45,8 +45,13 @@ impl Texture {
             return Err(format!("{path} must be a color PNG, not grayscale"))
         }
 
-        let flipped: Vec<u8> = pixels[..info.buffer_size()]
-            .chunks_exact(info.line_size)
+        Self::from_rgba(info.width, info.height, &pixels[..info.buffer_size()], pixel_art)
+    }
+
+    pub fn from_rgba(width: u32, height: u32, pixels: &[u8], pixel_art: bool) -> Result<Self, String> {
+        let row = width as usize * 4;
+        let flipped: Vec<u8> = pixels
+            .chunks_exact(row)
             .rev()
             .flatten()
             .copied()
@@ -72,8 +77,8 @@ impl Texture {
                 GL_TEXTURE_2D,
                 0,
                 GL_RGBA as GLint,
-                info.width.try_into().unwrap(),
-                info.height.try_into().unwrap(),
+                width.try_into().unwrap(),
+                height.try_into().unwrap(),
                 0,
                 GL_RGBA,
                 GL_UNSIGNED_BYTE,
@@ -83,6 +88,5 @@ impl Texture {
         }
 
         Ok(texture)
-
     }
 }

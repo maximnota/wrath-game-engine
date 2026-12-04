@@ -25,7 +25,7 @@ impl Particles {
     pub fn new(engine: &mut Engine, count: usize, texture: TextureId) -> Result<Self, String> {
         let mut sparks = Vec::with_capacity(count);
         for _ in 0..count {
-            let id = engine.add_object(Primitive::Quad, texture)?;
+            let id = engine.add_object(Primitive::Quad, texture, None)?;
             engine.object(id).visible = false;
             sparks.push(Spark { id, position: Vec2::ZERO, velocity: Vec2::ZERO, life: 0.0 });
         }

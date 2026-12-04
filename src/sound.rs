@@ -19,7 +19,7 @@ impl SoundManager {
 
     ///Load a sound from a sound file, and get an id for it.
     pub fn load_sound(&mut self, path: &str) -> Result<SoundId, String> {
-        let sound = StaticSoundData::from_file(path)
+        let sound = StaticSoundData::from_file(crate::find_asset(path))
             .map_err(|e| format!("Couldn't load sound {path}: {e}"))?;
         self.sounds.push(sound);
         Ok(SoundId(self.sounds.len() - 1))
@@ -36,6 +36,13 @@ impl SoundManager {
     pub fn play_sound(&mut self, id: SoundId) {
         if let Err(e) = self.manager.play(self.sounds[id.0].clone()) {
             println!("Couldn't play sound: {e}");
+        }
+    }
+
+    pub fn play_music(&mut self, id: SoundId, volume_db: f32) {
+        let music = self.sounds[id.0].loop_region(..).volume(kira::Decibels(volume_db));
+        if let Err(e) = self.manager.play(music) {
+            println!("Couldn't play music: {e}");
         }
     }
 }

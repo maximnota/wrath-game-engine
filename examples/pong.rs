@@ -40,7 +40,7 @@ fn snap2(position: Vec2, z: f32) -> Vec3 {
 }
 
 fn sprite(engine: &mut Engine, texture: TextureId, width_px: f32, height_px: f32, z: f32) -> Result<ObjectId, String> {
-    let id = engine.add_object(Primitive::Quad, texture)?;
+    let id = engine.add_object(Primitive::Quad, texture, None)?;
     let object = engine.object(id);
     object.transform.scale = Vec3::new(width_px / PIXELS_PER_UNIT, height_px / PIXELS_PER_UNIT, 1.0);
     object.transform.position.z = z;
@@ -48,7 +48,7 @@ fn sprite(engine: &mut Engine, texture: TextureId, width_px: f32, height_px: f32
 }
 
 fn main() -> Result<(), String> {
-    let mut engine = Engine::new("PONG", 768, 576)?;
+    let mut engine = Engine::new("PONG", 768, 576, Vec4::ONE)?;
     engine.show_fps = false;
     engine.set_background_color(0.05, 0.035, 0.1);
     engine.camera.position = Vec3::new(0.0, 0.0, 10.0);

@@ -9,6 +9,8 @@ app="target/release/$name.app"
 rm -rf "$app"
 mkdir -p "$app/Contents/MacOS"
 cp "target/release/examples/$name" "$app/Contents/MacOS/$name"
+mkdir -p "$app/Contents/Resources"
+cp -R models textures "$app/Contents/Resources/"
 
 cat > "$app/Contents/Info.plist" <<EOF
 <?xml version="1.0" encoding="UTF-8"?>
